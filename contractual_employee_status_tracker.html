@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contractual Employee Status Tracker</title>
+<meta name="theme-color" content="#1d4ed8">
+<meta name="description" content="Contractual Employee Status Tracker with completion percentages, offline PWA support, and local persistence.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Status Tracker">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<style>
+:root{
+ --blue:#1d4ed8;--blue-dark:#163b70;--blue-soft:#eff6ff;
+ --ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f1f5f9;--card:#ffffff;
+ --green:#16a34a;--green-bg:#ecfdf5;--green-bd:#86efac;--green-text:#166534;
+ --red:#dc2626;--red-bg:#fef2f2;--red-bd:#fca5a5;--red-text:#991b1b;
+ --amber:#b45309;--amber-bg:#fffbeb;--amber-bd:#fde68a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--ink);line-height:1.4}
+.wrap{max-width:1460px;margin:18px auto;padding:0 16px}
+.top{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 4px 20px rgba(15,23,42,.05)}
+.head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+h1{font-size:21px;margin:0;color:var(--blue-dark);letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px;margin-top:4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.save-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-bd)}
+.save-badge.warn{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-bd)}
+.save-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.net-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.net-badge.offline{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-bd)}
+.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+button{border:1px solid transparent;border-radius:8px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:13px;font-family:inherit;transition:background .15s,border-color .15s,transform .06s}
+button:active{transform:translateY(1px)}
+.primary{background:var(--blue);color:#fff}.primary:hover{background:#1e40af}
+.secondary{background:#f8fafc;color:#1e293b;border-color:#cbd5e1}.secondary:hover{background:#eef2f7}
+.secondary.active{background:var(--blue-soft);color:var(--blue);border-color:#93c5fd}
+.install-btn{display:none;background:#0f766e;color:#fff}.install-btn.show{display:inline-flex;align-items:center;gap:6px}.install-btn:hover{background:#0d5f59}
+
+.progress-panel{margin-top:14px;padding:14px 16px;background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+.pct-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:9px}
+.pct-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pct-big{font-size:26px;font-weight:800;color:var(--blue-dark);font-variant-numeric:tabular-nums;line-height:1}
+.pct-label{font-size:13.5px;color:#334155;font-weight:600}
+.pct-meta{font-size:12.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.pct-meta strong{color:var(--ink)}
+.bar-track{height:11px;background:#e2e8f0;border-radius:999px;overflow:hidden;display:flex}
+.bar-done{background:var(--green);height:100%;transition:width .25s ease}
+.bar-inactive{background:#f87171;height:100%;transition:width .25s ease}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpi{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:#fff;border:1.5px solid var(--line);cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s,background .15s}
+.kpi:hover{border-color:#94a3b8}
+.kpi.active{border-color:var(--blue);background:var(--blue-soft);box-shadow:0 0 0 2px rgba(29,78,216,.1)}
+.kpi-title{font-size:12px;color:var(--muted);font-weight:600;display:block}
+.kpi-val{font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi-pct{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;font-variant-numeric:tabular-nums;background:#f1f5f9;color:#334155}
+.kpi.k-pending .kpi-val{color:var(--amber)}
+.kpi.k-pending .kpi-pct{background:var(--amber-bg);color:var(--amber)}
+.kpi.k-done .kpi-val{color:var(--green-text)}
+.kpi.k-done .kpi-pct{background:var(--green-bg);color:var(--green-text)}
+.kpi.k-inactive .kpi-val{color:var(--red-text)}
+.kpi.k-inactive .kpi-pct{background:var(--red-bg);color:var(--red-text)}
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.search{padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;min-width:240px;flex:1;max-width:340px;font-size:13px;font-family:inherit;background:#fff}
+.search:focus,.filter-select:focus{outline:2px solid rgba(29,78,216,.2);border-color:var(--blue)}
+.filter-select{padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink);font-size:13px;font-family:inherit;max-width:290px}
+.toggle-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:13px;font-weight:600;color:#334155;cursor:pointer;user-select:none}
+.toggle-pill input{accent-color:var(--blue);width:15px;height:15px;margin:0;cursor:pointer}
+.showing-note{margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.contractor-panel{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:none}
+.contractor-panel.open{display:block}
+.contractor-panel h2{font-size:14px;margin:0 0 10px;color:var(--blue-dark)}
+.c-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.c-table th{text-align:left;padding:7px 8px;border-bottom:1.5px solid var(--line);color:var(--muted);font-weight:700}
+.c-table td{padding:7px 8px;border-bottom:1px solid #f1f5f9;font-variant-numeric:tabular-nums}
+.c-table tbody tr{cursor:pointer}
+.c-table tbody tr:hover{background:#f8fafc}
+.mini-bar{width:90px;height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.mini-bar-fill{height:100%;background:var(--green)}
+
+.tablebox{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:calc(100vh - 300px);min-height:300px;box-shadow:0 2px 12px rgba(15,23,42,.04)}
+table.main-table{border-collapse:collapse;width:100%;min-width:940px;font-size:13.5px}
+.main-table thead th{position:sticky;top:0;z-index:2;background:#eaf1fb;color:#163b70;text-align:left;padding:11px 12px;border-bottom:2px solid #c8d7eb;white-space:nowrap;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
+.main-table tbody td{padding:9px 12px;border-bottom:1px solid #eef2f6;vertical-align:middle}
+.main-table tbody tr:nth-child(even){background:#fcfdff}
+.main-table tbody tr:hover{background:#f1f6ff}
+.main-table tbody tr.row-done{background:#f6fef9}
+.main-table tbody tr.row-done:hover{background:#ecfdf5}
+.main-table tbody tr.row-done td.num,.main-table tbody tr.row-done td.idcol,.main-table tbody tr.row-done td.contractor{color:#475569}
+.main-table tbody tr.row-inactive{background:#fff8f8}
+.main-table tbody tr.row-inactive:hover{background:#fef2f2}
+.main-table tbody tr.row-inactive td.num,.main-table tbody tr.row-inactive td.idcol,.main-table tbody tr.row-inactive td.name,.main-table tbody tr.row-inactive td.contractor{color:#64748b}
+.divider-row td{background:#f1f5f9!important;color:#334155;font-size:12px;font-weight:700;padding:8px 12px!important;border-top:2px solid #cbd5e1;border-bottom:1px solid #cbd5e1;letter-spacing:.02em}
+.empty-row td{text-align:center;padding:34px 16px!important;color:var(--muted)}
+
+td.num{text-align:center;width:58px;color:var(--muted);font-variant-numeric:tabular-nums}
+td.idcol{width:130px;font-variant-numeric:tabular-nums}
+.id-chip{display:inline-block;padding:2px 8px;border-radius:6px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:12.5px;font-weight:600;color:#334155}
+td.name{min-width:220px;font-weight:600;color:var(--ink)}
+td.contractor{min-width:280px;color:#334155}
+td.status-cell{width:285px;white-space:nowrap}
+
+.status-pills{display:inline-flex;gap:5px;padding:3px;border-radius:9px;background:#f1f5f9;border:1px solid #e2e8f0}
+.st-btn{border:0;border-radius:6px;padding:5px 10px;font-size:12.5px;font-weight:600;background:transparent;color:#475569;cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
+.st-btn:hover{background:#e2e8f0;color:#0f172a}
+.st-btn.is-pending{background:#fff;color:var(--amber);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.st-btn.is-done{background:var(--green);color:#fff;box-shadow:0 1px 2px rgba(22,163,74,.25)}
+.st-btn.is-inactive{background:var(--red);color:#fff;box-shadow:0 1px 2px rgba(220,38,38,.25)}
+.print-status{display:none}
+
+.toast{position:fixed;right:20px;bottom:20px;z-index:20;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 10px 26px rgba(15,23,42,.22);display:none;align-items:center;gap:12px;font-size:13px;max-width:460px}
+.toast.show{display:flex}
+.toast-undo{background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+.toast-undo:hover{background:#2563eb}
+
+@media(max-width:900px){
+ .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tablebox{max-height:none}
+}
+@media(max-width:650px){
+ .wrap{padding:0 10px;margin:10px auto}
+ .top{padding:14px}
+ h1{font-size:18px}
+ .search,.filter-select{min-width:100%;max-width:none}
+ .showing-note{margin-left:0;width:100%}
+ .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{
+ @page{size:A4 landscape;margin:12mm}
+ body{background:#fff}
+ .wrap{max-width:none;margin:0;padding:0}
+ .top{border:0;box-shadow:none;padding:0}
+ .head-actions,.toolbar,.sub,.contractor-panel,.toast,.kpi-grid{display:none!important}
+ .progress-panel{margin-top:6px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1}
+ .tablebox{overflow:visible;max-height:none;border:0;margin-top:8px;box-shadow:none}
+ table.main-table{min-width:0;width:100%;font-size:9pt}
+ .main-table thead{display:table-header-group}
+ .main-table tr{break-inside:avoid;page-break-inside:avoid}
+ .main-table thead th{position:static;background:#eaf1fb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .status-pills{display:none!important}
+ .print-status{display:inline!important;font-weight:600}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <section class="top">
+  <div class="head-row">
+   <div>
+    <h1>Contractual Employee Status Tracker</h1>
+    <div class="sub">
+     <span>Click <strong>Done</strong> or <strong>Inactive</strong> to update in 1 click — updated rows automatically move below.</span>
+     <span class="save-badge" id="saveBadge"><span class="save-dot"></span><span id="saveText">Saved locally</span></span>
+     <span class="net-badge" id="netBadge" style="display:none"></span>
+    </div>
+   </div>
+   <div class="head-actions">
+    <button class="install-btn" id="installBtn" type="button" onclick="promptInstall()">+ Install App</button>
+    <button class="primary" type="button" onclick="exportExcel()">↓ Export Excel</button>
+    <button class="secondary" type="button" onclick="downloadPDF()">↓ Download PDF</button>
+   </div>
+  </div>
+
+  <div class="progress-panel">
+   <div class="pct-row">
+    <div class="pct-main">
+     <span class="pct-big" id="mainPct">0%</span>
+     <span class="pct-label" id="mainLabel">Completed (0 of 276 Done)</span>
+    </div>
+    <div class="pct-meta" id="pctMeta"></div>
+   </div>
+   <div class="bar-track" aria-label="Completion progress">
+    <div class="bar-done" id="barDone" style="width:0%"></div>
+    <div class="bar-inactive" id="barInactive" style="width:0%"></div>
+   </div>
+   <div class="kpi-grid">
+    <button type="button" class="kpi active" id="kpiAll" onclick="setStatusFilter('all')">
+     <div><span class="kpi-title">All Employees</span><span class="kpi-val" id="cntAll">276</span></div>
+     <span class="kpi-pct">100%</span>
+    </button>
+    <button type="button" class="kpi k-pending" id="kpiPending" onclick="setStatusFilter('pending')">
+     <div><span class="kpi-title">Pending</span><span class="kpi-val" id="cntPending">276</span></div>
+     <span class="kpi-pct" id="pctPending">100%</span>
+    </button>
+    <button type="button" class="kpi k-done" id="kpiDone" onclick="setStatusFilter('Done')">
+     <div><span class="kpi-title">Completed (Done)</span><span class="kpi-val" id="cntDone">0</span></div>
+     <span class="kpi-pct" id="pctDone">0%</span>
+    </button>
+    <button type="button" class="kpi k-inactive" id="kpiInactive" onclick="setStatusFilter('Inactive')">
+     <div><span class="kpi-title">Inactive</span><span class="kpi-val" id="cntInactive">0</span></div>
+     <span class="kpi-pct" id="pctInactive">0%</span>
+    </button>
+   </div>
+  </div>
+
+  <div class="toolbar">
+   <input id="search" class="search" type="search" placeholder="Search ID, device ID, name, or contractor..." oninput="render()">
+   <select id="contractorFilter" class="filter-select" aria-label="Filter by contractor" onchange="render()">
+    <option value="">All Contractors</option>
+   </select>
+   <label class="toggle-pill" title="Move rows given a status (Done or Inactive) below pending rows">
+    <input type="checkbox" id="moveBelow" checked onchange="toggleMoveBelow(this.checked)">
+    <span>Move marked below</span>
+   </label>
+   <button type="button" class="secondary" id="contractorToggle" onclick="toggleContractorPanel()">Contractor % ▾</button>
+   <button type="button" class="secondary" onclick="resetFilters()" title="Clears search and filters only — never deletes saved statuses">Reset Filters</button>
+   <span class="showing-note" id="showingNote"></span>
+  </div>
+ </section>
+
+ <section class="contractor-panel" id="contractorPanel">
+  <h2>Contractor Completion Breakdown <span style="font-weight:400;color:var(--muted);font-size:12px">(click a contractor to filter)</span></h2>
+  <table class="c-table">
+   <thead>
+    <tr><th>Contractor</th><th>Total</th><th>Pending</th><th>Done</th><th>Inactive</th><th>Completed %</th></tr>
+   </thead>
+   <tbody id="contractorBody"></tbody>
+  </table>
+ </section>
+
+ <div class="tablebox" id="tablebox">
+  <table class="main-table" id="employeeTable">
+   <thead><tr>
+    <th>ID</th><th>DEVICE PERSON ID</th><th>Contractual Employees Name</th><th>Contractor Name</th><th>Status</th>
+   </tr></thead>
+   <tbody id="tbody"></tbody>
+  </table>
+ </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+ <span id="toastMsg"></span>
+ <button type="button" class="toast-undo" id="toastUndo" onclick="undoLast()">Undo</button>
+</div>
+
+<script>
+const employees = [{"id": "1", "device": "85561", "employee": "ABDUL KALAM AZAD J", "contractor": "GDS Manpower Services", "status": ""}, {"id": "2", "device": "73850", "employee": "ABHIJIT SARU", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "3", "device": "85219", "employee": "ABHIRAM PURTY P", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "4", "device": "85147", "employee": "ADITYA RAY R", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "5", "device": "85544", "employee": "AFTAB ANSARI T", "contractor": "GDS Manpower Services", "status": ""}, {"id": "6", "device": "85572", "employee": "AFTAB ANSARI T", "contractor": "GDS Manpower Services", "status": ""}, {"id": "7", "device": "85574", "employee": "AHAD N .", "contractor": "GDS Manpower Services", "status": ""}, {"id": "8", "device": "76499", "employee": "Ajay Kujur", "contractor": "Sandhiya Associates", "status": ""}, {"id": "9", "device": "85243", "employee": "AJAY ORAM T", "contractor": "Sandhiya Associates", "status": ""}, {"id": "10", "device": "77102", "employee": "AJIT ORAON", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "11", "device": "85148", "employee": "AKASH BAURI B", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "12", "device": "85253", "employee": "AKASH MUNDA B", "contractor": "Sandhiya Associates", "status": ""}, {"id": "13", "device": "85563", "employee": "AKASH TOPPO D", "contractor": "GDS Manpower Services", "status": ""}, {"id": "14", "device": "85548", "employee": "AKATAR MIYAM B", "contractor": "GDS Manpower Services", "status": ""}, {"id": "15", "device": "85207", "employee": "AKSHAY KUMAR RAY B", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "16", "device": "77097", "employee": "AKSHAYA TANDI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "17", "device": "85173", "employee": "AMAR KUMAR DAS R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "18", "device": "85261", "employee": "AMIR TIGGA D", "contractor": "Sandhiya Associates", "status": ""}, {"id": "19", "device": "85564", "employee": "AMIT KUAMR SHARMA M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "20", "device": "85265", "employee": "AMIT KUMAR RAY A", "contractor": "Sandhiya Associates", "status": ""}, {"id": "21", "device": "77074", "employee": "AMIT TETE", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "22", "device": "76540", "employee": "Anand Kumar Das", "contractor": "United Hitech   Services", "status": ""}, {"id": "23", "device": "85198", "employee": "ANANTA BARMAN S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "24", "device": "74019", "employee": "Ananta Gogoi", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "25", "device": "73754", "employee": "ANBU THIRUMARAN M", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "26", "device": "76506", "employee": "ANDALAN RAY", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "27", "device": "73907", "employee": "ANIL EKKA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "28", "device": "85526", "employee": "ANIL ORAON P", "contractor": "GDS Manpower Services", "status": ""}, {"id": "29", "device": "77105", "employee": "ANJELUS SORENG", "contractor": "Sandhiya Associates", "status": ""}, {"id": "30", "device": "85528", "employee": "ANKIT ORAON D", "contractor": "GDS Manpower Services", "status": ""}, {"id": "31", "device": "85221", "employee": "ANUJ KOCHARE B", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "32", "device": "73968", "employee": "Apul Oram", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "33", "device": "85156", "employee": "Arjun Kumar S", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "34", "device": "85539", "employee": "ASHISH RAY b .", "contractor": "GDS Manpower Services", "status": ""}, {"id": "35", "device": "76513", "employee": "ASHOK CHHITIKI", "contractor": "Sandhiya Associates", "status": ""}, {"id": "36", "device": "85255", "employee": "ASHOK CHHITIKI M,", "contractor": "Sandhiya Associates", "status": ""}, {"id": "37", "device": "85268", "employee": "Ashok Lakda N", "contractor": "Sandhiya Associates", "status": ""}, {"id": "38", "device": "85269", "employee": "ASHOK SONI B", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "39", "device": "85575", "employee": "ASHOKKUMAR V", "contractor": "GDS Manpower Services", "status": ""}, {"id": "40", "device": "85233", "employee": "ASHWINI KUMAR RAY A", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "41", "device": "85188", "employee": "AUGUSTA PATOR D", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "42", "device": "73737", "employee": "AZHAGURAJ", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "43", "device": "85557", "employee": "BALAI ROY C", "contractor": "GDS Manpower Services", "status": ""}, {"id": "44", "device": "85163", "employee": "BALAMURUGAN S", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "45", "device": "85276", "employee": "Bhagirath Kumar   Mahato N", "contractor": "United Hitech   Services", "status": ""}, {"id": "46", "device": "77084", "employee": "BHAGIRATH RAY", "contractor": "Sandhiya Associates", "status": ""}, {"id": "47", "device": "85154", "employee": "BHANU SAHOO S", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "48", "device": "85240", "employee": "BHIMA KUJUR M", "contractor": "Sandhiya Associates", "status": ""}, {"id": "49", "device": "66931", "employee": "BIBASH SONER", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "50", "device": "85220", "employee": "BIBASH SONER S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "51", "device": "74017", "employee": "Binod Bakalial", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "52", "device": "77106", "employee": "BINOD KERKETA", "contractor": "Sandhiya Associates", "status": ""}, {"id": "53", "device": "85279", "employee": "Binod Kumar Das R", "contractor": "United Hitech   Services", "status": ""}, {"id": "54", "device": "85218", "employee": "BIRAJ MUNDA G", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "55", "device": "85146", "employee": "Birendra Kumar J", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "56", "device": "85514", "employee": "BIRU KUMAR KOL C", "contractor": "GDS Manpower Services", "status": ""}, {"id": "57", "device": "85217", "employee": "BISHAL MURA B", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "58", "device": "85180", "employee": "BISHAL URANG R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "59", "device": "73856", "employee": "BISWAJIT ORANG", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "60", "device": "85560", "employee": "BITU PASWAN S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "61", "device": "76502", "employee": "BITUPON SHARMA", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "62", "device": "85211", "employee": "BOLORAM MURAH S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "63", "device": "85225", "employee": "BUDHYA DEV DEHURI M", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "64", "device": "77101", "employee": "CHANDAN KUMAR MANDAL", "contractor": "Sandhiya Associates", "status": ""}, {"id": "65", "device": "85186", "employee": "CHANDAN URON H", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "66", "device": "85229", "employee": "CHANDAN URON H", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "67", "device": "85200", "employee": "CHANDRA MAJHI R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "68", "device": "73726", "employee": "DAMODHARAN T", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "69", "device": "85230", "employee": "DAVRAJ BARUAH S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "70", "device": "85523", "employee": "DEBABRATA MIRDHA P", "contractor": "GDS Manpower Services", "status": ""}, {"id": "71", "device": "85533", "employee": "DEEPA R", "contractor": "GDS Manpower Services", "status": ""}, {"id": "72", "device": "76537", "employee": "DEEPAK KHADIA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "73", "device": "73729", "employee": "DEVARAJ J", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "74", "device": "85165", "employee": "DHANUSH M", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "75", "device": "85270", "employee": "DHANUSHKUMAR V", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "76", "device": "85214", "employee": "DIGANTA RAY R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "77", "device": "85280", "employee": "Dilip Ravidas K", "contractor": "United Hitech   Services", "status": ""}, {"id": "78", "device": "73960", "employee": "Dipak kumar ray", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "79", "device": "76500", "employee": "DURGA MUNDA", "contractor": "Sandhiya Associates", "status": ""}, {"id": "80", "device": "74008", "employee": "DURNA KONCH", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "81", "device": "85254", "employee": "DURYADHAN RAY B", "contractor": "Sandhiya Associates", "status": ""}, {"id": "82", "device": "85559", "employee": "EKHLAK I", "contractor": "GDS Manpower Services", "status": ""}, {"id": "83", "device": "73732", "employee": "ELANTHIRUMARAN m", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "84", "device": "85549", "employee": "FAIZAN M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "85", "device": "85274", "employee": "Firu Munda C", "contractor": "United Hitech   Services", "status": ""}, {"id": "86", "device": "76512", "employee": "FIRU ORAON", "contractor": "Sandhiya Associates", "status": ""}, {"id": "87", "device": "85223", "employee": "GAGAN RAY K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "88", "device": "76520", "employee": "Ganesh Kumar Das", "contractor": "United Hitech   Services", "status": ""}, {"id": "89", "device": "77111", "employee": "GANESH MINZ", "contractor": "Sandhiya Associates", "status": ""}, {"id": "90", "device": "85142", "employee": "GANESH SING A", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "91", "device": "85236", "employee": "GIRIDHARI SINGH G", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "92", "device": "85527", "employee": "GITU BARIHA J", "contractor": "GDS Manpower Services", "status": ""}, {"id": "93", "device": "85227", "employee": "GOBIN SOBOR S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "94", "device": "85143", "employee": "GOUR SUTRADHAR C", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "95", "device": "85189", "employee": "GOUTAM DANDAPAT S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "96", "device": "85164", "employee": "HARIBABU M", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "97", "device": "77095", "employee": "HEMO TELI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "98", "device": "85171", "employee": "HIMANTA PHUKAN K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "99", "device": "85546", "employee": "HIRA THAPA CHETRI N", "contractor": "GDS Manpower Services", "status": ""}, {"id": "100", "device": "73908", "employee": "HITESH RABHA J", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "101", "device": "77080", "employee": "IKBAL ANSARI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "102", "device": "85537", "employee": "IMAMMUDDIN ANSARI S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "103", "device": "85168", "employee": "IMMANUEL ARJUNAN A", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "104", "device": "85172", "employee": "JALESWAR KHAMRAI J", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "105", "device": "76517", "employee": "JAYANTA HANDIQUE", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "106", "device": "73812", "employee": "JIBESWAR RAY", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "107", "device": "85567", "employee": "JOYDEB ROY K", "contractor": "GDS Manpower Services", "status": ""}, {"id": "108", "device": "76503", "employee": "JUSEF BHENGRA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "109", "device": "85202", "employee": "KAJESH MAHALI K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "110", "device": "73979", "employee": "Kapilnath Munda", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "111", "device": "76545", "employee": "Karan Supan Bhagat", "contractor": "United Hitech   Services", "status": ""}, {"id": "112", "device": "85522", "employee": "KESHABA BARIHA T", "contractor": "GDS Manpower Services", "status": ""}, {"id": "113", "device": "85170", "employee": "KISHOR URANG H", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "114", "device": "85174", "employee": "KRISHNA GORH R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "115", "device": "77107", "employee": "LABA ORAM", "contractor": "Sandhiya Associates", "status": ""}, {"id": "116", "device": "85149", "employee": "LALBABU PATEL R", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "117", "device": "85266", "employee": "LALIT MINZ I", "contractor": "Sandhiya Associates", "status": ""}, {"id": "118", "device": "85201", "employee": "LAXMAN MUNDA K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "119", "device": "73849", "employee": "MAHENDRA RAY L", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "120", "device": "85226", "employee": "MANASH JYOTI RAY B", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "121", "device": "85208", "employee": "MANASH MORAN N", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "122", "device": "73975", "employee": "Mangaru Lakra", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "123", "device": "85513", "employee": "MANGLESHWAR ORAON V", "contractor": "GDS Manpower Services", "status": ""}, {"id": "124", "device": "85242", "employee": "MANGRA MUNDA M", "contractor": "Sandhiya Associates", "status": ""}, {"id": "125", "device": "85535", "employee": "MANIR ANSARI A", "contractor": "GDS Manpower Services", "status": ""}, {"id": "126", "device": "77044", "employee": "MANNAN s", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "127", "device": "85176", "employee": "MANOJ DALAI K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "128", "device": "73966", "employee": "Manoj Ekka", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "129", "device": "85187", "employee": "MANOJ KUMAR RAM S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "130", "device": "76519", "employee": "MANOJ SINGH", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "131", "device": "85199", "employee": "MARSHAL SURIN L", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "132", "device": "85247", "employee": "MARWARI MUNDA P", "contractor": "Sandhiya Associates", "status": ""}, {"id": "133", "device": "85534", "employee": "MASANG MURMU L", "contractor": "GDS Manpower Services", "status": ""}, {"id": "134", "device": "85570", "employee": "MD AVID M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "135", "device": "76535", "employee": "MD BABOO ANSARI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "136", "device": "85566", "employee": "MD DILWAR J", "contractor": "GDS Manpower Services", "status": ""}, {"id": "137", "device": "85530", "employee": "MD HAIDER M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "138", "device": "85531", "employee": "MD IMMAMUDDIN ANSARI   M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "139", "device": "85521", "employee": "MD INSAUL ANSARI M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "140", "device": "50431", "employee": "MD KALIMUDDIN K", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "141", "device": "85545", "employee": "MD KASHIM ANSARI N", "contractor": "GDS Manpower Services", "status": ""}, {"id": "142", "device": "85568", "employee": "MD MAJID A", "contractor": "GDS Manpower Services", "status": ""}, {"id": "143", "device": "76532", "employee": "MD MANSOOR ANSARI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "144", "device": "85547", "employee": "MD MOIN ANSARI L", "contractor": "GDS Manpower Services", "status": ""}, {"id": "145", "device": "76490", "employee": "MD MUSHTAQ ANSARI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "146", "device": "77103", "employee": "MD NASIRUDDIN ANSARI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "147", "device": "85518", "employee": "MD RIYAZUDDIN MIYAN M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "148", "device": "85571", "employee": "MD SADAB W", "contractor": "GDS Manpower Services", "status": ""}, {"id": "149", "device": "76487", "employee": "MD SARIF ANSARI N", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "150", "device": "85569", "employee": "MD SHAHBAZ ALAM M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "151", "device": "85542", "employee": "MINHAZ ANSARI T", "contractor": "GDS Manpower Services", "status": ""}, {"id": "152", "device": "85241", "employee": "MISHRA DHANUWAR B", "contractor": "Sandhiya Associates", "status": ""}, {"id": "153", "device": "76505", "employee": "MITHUN DALAI", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "154", "device": "85552", "employee": "MOHAMED ARSATH S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "155", "device": "85556", "employee": "MOHAMMAD ASAD ALAM M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "156", "device": "85550", "employee": "MOHD SADDAM M", "contractor": "GDS Manpower Services", "status": ""}, {"id": "157", "device": "85263", "employee": "MUNNA ORAM S", "contractor": "Sandhiya Associates", "status": ""}, {"id": "158", "device": "73942", "employee": "NABAKUMAR ROY", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "159", "device": "85555", "employee": "NABAKUMAR ROY R", "contractor": "GDS Manpower Services", "status": ""}, {"id": "160", "device": "76551", "employee": "NAJIR ANSARI", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "161", "device": "85520", "employee": "NAJU KOL S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "162", "device": "73835", "employee": "NAKUL RAY", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "163", "device": "85228", "employee": "NALIT RAY B", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "164", "device": "76521", "employee": "Nandlal Das", "contractor": "United Hitech   Services", "status": ""}, {"id": "165", "device": "85538", "employee": "NEJAM ANSARI N", "contractor": "GDS Manpower Services", "status": ""}, {"id": "166", "device": "50496", "employee": "NEJAM ANSARI N .", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "167", "device": "76550", "employee": "Nemlal Mahato", "contractor": "United Hitech   Services", "status": ""}, {"id": "168", "device": "85245", "employee": "NERASH RAY S", "contractor": "Sandhiya Associates", "status": ""}, {"id": "169", "device": "85551", "employee": "NETRAMANI MAJHI T", "contractor": "GDS Manpower Services", "status": ""}, {"id": "170", "device": "85525", "employee": "NIKESH SAHOO G", "contractor": "GDS Manpower Services", "status": ""}, {"id": "171", "device": "85195", "employee": "PABITRA DALAI S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "172", "device": "85558", "employee": "PAMILA MERLIN E", "contractor": "GDS Manpower Services", "status": ""}, {"id": "173", "device": "85150", "employee": "PANKAJ KUMAR PATEL A", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "174", "device": "85235", "employee": "PAPU KONWAR K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "175", "device": "85231", "employee": "PARMESHWAR RAY C", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "176", "device": "85258", "employee": "PATRAS KUJUR B", "contractor": "Sandhiya Associates", "status": ""}, {"id": "177", "device": "85216", "employee": "PINTU GORH B", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "178", "device": "77045", "employee": "PRADEEP TOPPO", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "179", "device": "76530", "employee": "PRAMOD PADHAN", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "180", "device": "85259", "employee": "PRAVEEN KUMAR MANDAL   P", "contractor": "Sandhiya Associates", "status": ""}, {"id": "181", "device": "85257", "employee": "PRAVESH KUMAR S", "contractor": "Sandhiya Associates", "status": ""}, {"id": "182", "device": "85152", "employee": "PRINCE KUMAR S", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "183", "device": "76526", "employee": "PURUSOTTAM PADHAN", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "184", "device": "85203", "employee": "RABIN BARMAN P", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "185", "device": "85515", "employee": "RAHUL KOL J", "contractor": "GDS Manpower Services", "status": ""}, {"id": "186", "device": "76541", "employee": "Rahul Rajwar", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "187", "device": "85536", "employee": "RAHUL ROY S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "188", "device": "85273", "employee": "RAJA RAMASWAMY R", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "189", "device": "85166", "employee": "RAJAMOORTHI M .", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "190", "device": "85517", "employee": "RAJESH KUMAR PANDIT O", "contractor": "GDS Manpower Services", "status": ""}, {"id": "191", "device": "85239", "employee": "RAJESH KUMAR RAY D", "contractor": "Sandhiya Associates", "status": ""}, {"id": "192", "device": "77100", "employee": "RAJESH NAG", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "193", "device": "73821", "employee": "RAJIV BHENGRA P", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "194", "device": "77079", "employee": "Rajkumar Das", "contractor": "United Hitech   Services", "status": ""}, {"id": "195", "device": "85277", "employee": "Raju Munda J", "contractor": "United Hitech   Services", "status": ""}, {"id": "196", "device": "85144", "employee": "Raju Pratihar A", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "197", "device": "85565", "employee": "RAKESH ROY T", "contractor": "GDS Manpower Services", "status": ""}, {"id": "198", "device": "85512", "employee": "RAMESH BHAGAT B", "contractor": "GDS Manpower Services", "status": ""}, {"id": "199", "device": "74011", "employee": "RAMESH KOTHANDAN", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "200", "device": "73973", "employee": "RAMESH ORAM", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "201", "device": "85271", "employee": "RAMESH P", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "202", "device": "85529", "employee": "RAMESHAWAR OROAN E", "contractor": "GDS Manpower Services", "status": ""}, {"id": "203", "device": "85267", "employee": "RAMU RAY P", "contractor": "Sandhiya Associates", "status": ""}, {"id": "204", "device": "76498", "employee": "Ranjan Kujur", "contractor": "Sandhiya Associates", "status": ""}, {"id": "205", "device": "85151", "employee": "RANJAY CHAUDHARI B", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "206", "device": "73823", "employee": "RANJIT PROJA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "207", "device": "73956", "employee": "RATU TANDI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "208", "device": "73898", "employee": "RIDIP RABHA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "209", "device": "85543", "employee": "RISHIKESH PASWAN R", "contractor": "GDS Manpower Services", "status": ""}, {"id": "210", "device": "85184", "employee": "RITU BEHERA J", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "211", "device": "73819", "employee": "ROHIT BHENGRA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "212", "device": "85262", "employee": "ROHIT DUNGDUNG B", "contractor": "Sandhiya Associates", "status": ""}, {"id": "213", "device": "73949", "employee": "ROHIT ROY", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "214", "device": "85541", "employee": "ROHIT ROY A", "contractor": "GDS Manpower Services", "status": ""}, {"id": "215", "device": "85238", "employee": "ROHIT TIGGA J", "contractor": "Sandhiya Associates", "status": ""}, {"id": "216", "device": "77048", "employee": "ROSHAN KUMAR", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "217", "device": "85256", "employee": "ROSHAN MUNDA D", "contractor": "Sandhiya Associates", "status": ""}, {"id": "218", "device": "85562", "employee": "RUBA SAMBASIVAM S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "219", "device": "77073", "employee": "RUPESH KUMAR GOUSWAMI", "contractor": "Sandhiya Associates", "status": ""}, {"id": "220", "device": "77046", "employee": "RUSTAM ANSARI", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "221", "device": "85553", "employee": "SAGAN LAKRA P", "contractor": "GDS Manpower Services", "status": ""}, {"id": "222", "device": "73974", "employee": "Sahare Beck", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "223", "device": "85246", "employee": "SAHARE BECK S", "contractor": "Sandhiya Associates", "status": ""}, {"id": "224", "device": "85573", "employee": "SAHBAZ ANSARI S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "225", "device": "85532", "employee": "SAHJAD ANSARI S", "contractor": "GDS Manpower Services", "status": ""}, {"id": "226", "device": "73742", "employee": "SAKTHIVEL T", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "227", "device": "50502", "employee": "SALIM ANASARI H", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "228", "device": "77066", "employee": "SAMIT RAY", "contractor": "Sandhiya Associates", "status": ""}, {"id": "229", "device": "85278", "employee": "Sandeep Toppo A", "contractor": "United Hitech   Services", "status": ""}, {"id": "230", "device": "85249", "employee": "SANJAY MUNDA P", "contractor": "Sandhiya Associates", "status": ""}, {"id": "231", "device": "85234", "employee": "SANJAY NAYEK L", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "232", "device": "85192", "employee": "SANJIB RAY R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "233", "device": "85210", "employee": "SANTOSH DALAI R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "234", "device": "85275", "employee": "Santosh Munda J", "contractor": "United Hitech   Services", "status": ""}, {"id": "235", "device": "85516", "employee": "SANU KOL I", "contractor": "GDS Manpower Services", "status": ""}, {"id": "236", "device": "73924", "employee": "SATYAJEET MECH", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "237", "device": "76479", "employee": "SEDHURAMAN", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "238", "device": "85519", "employee": "SHABAN SHAH F", "contractor": "GDS Manpower Services", "status": ""}, {"id": "239", "device": "50500", "employee": "SHAHBAN ANSARI s", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "240", "device": "85251", "employee": "SHAKTI ORAM M", "contractor": "Sandhiya Associates", "status": ""}, {"id": "241", "device": "85193", "employee": "SHIKARI KHAMRAI J", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "242", "device": "76522", "employee": "Shiv Kumar Das", "contractor": "United Hitech   Services", "status": ""}, {"id": "243", "device": "85185", "employee": "SHIVA KARMAKAR P", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "244", "device": "85554", "employee": "SHIVA MALO DAS B", "contractor": "GDS Manpower Services", "status": ""}, {"id": "245", "device": "77047", "employee": "SHIVM KUMAR", "contractor": "Gdx Security   Solutions India Private Limited", "status": ""}, {"id": "246", "device": "85237", "employee": "SHYAM BANKIRA P", "contractor": "Sandhiya Associates", "status": ""}, {"id": "247", "device": "85282", "employee": "Shyam Ravidas B", "contractor": "United Hitech   Services", "status": ""}, {"id": "248", "device": "76523", "employee": "Shyam Sundar Das", "contractor": "United Hitech   Services", "status": ""}, {"id": "249", "device": "73730", "employee": "SIVASUBRAMANIAN a", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "250", "device": "85194", "employee": "SOMIR MAHALI G", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "251", "device": "74010", "employee": "Sonjoy Bawri", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "252", "device": "73911", "employee": "SONTAK HASSA", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "253", "device": "85190", "employee": "SONTAK HASSA P", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "254", "device": "85161", "employee": "SRINIVAS KARANAM K .", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "255", "device": "85264", "employee": "SUBHASH RAY C", "contractor": "Sandhiya Associates", "status": ""}, {"id": "256", "device": "77077", "employee": "SUGUMARAN", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "257", "device": "85232", "employee": "SUJIT KEOT P", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "258", "device": "85524", "employee": "SUMAN BARIHA N", "contractor": "GDS Manpower Services", "status": ""}, {"id": "259", "device": "85250", "employee": "SUNIL KUMAR RAY B", "contractor": "Sandhiya Associates", "status": ""}, {"id": "260", "device": "85177", "employee": "SURAJ DALAI K", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "261", "device": "77050", "employee": "Surendra Chaudhary", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "262", "device": "85145", "employee": "SURENDRA CHAUDHARY J", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "263", "device": "85540", "employee": "SURENDRA RAM G", "contractor": "GDS Manpower Services", "status": ""}, {"id": "264", "device": "73749", "employee": "SURESH DEVARAJ", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "265", "device": "85153", "employee": "SURYADEB BIR B", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "266", "device": "76510", "employee": "TAPAN RAY", "contractor": "Sandhiya Associates", "status": ""}, {"id": "267", "device": "85272", "employee": "THIMMARAYAN G", "contractor": "Shamrose Manpower   Services Private Limited", "status": ""}, {"id": "268", "device": "73853", "employee": "TITHA NATH KHAMRAI", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "269", "device": "85158", "employee": "UMESH KUMAR R", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "270", "device": "85252", "employee": "UMESH MUNDA L", "contractor": "Sandhiya Associates", "status": ""}, {"id": "271", "device": "85213", "employee": "UTSHAB RAY R", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "272", "device": "85179", "employee": "VILLIYAM TIRKEY S", "contractor": "Krithik Outsource   Solution", "status": ""}, {"id": "273", "device": "85157", "employee": "Virendra Paswan P", "contractor": "Aarambh Facility   Management Services Private Limited", "status": ""}, {"id": "274", "device": "85281", "employee": "Vishundev Das J", "contractor": "United Hitech   Services", "status": ""}, {"id": "275", "device": "85167", "employee": "YAMUNADEVI SELVARAJ S", "contractor": "Apollo Supply Chain", "status": ""}, {"id": "276", "device": "77104", "employee": "ZIARUL ISLAM", "contractor": "Sandhiya Associates", "status": ""}];
+const STORAGE_KEY = 'contractual_employee_status_tracker_v1';
+const PREFS_KEY = 'contractual_employee_tracker_prefs_v1';
+const tbody = document.getElementById('tbody');
+const tablebox = document.getElementById('tablebox');
+let statusFilter = 'all';
+let lastAction = null;
+let toastTimer = null;
+
+function normSpace(v){
+ return String(v ?? '').replace(/\s+/g, ' ').trim();
+}
+function esc(v){
+ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtPct(count, total){
+ if(!total) return '0%';
+ const val = (count * 100) / total;
+ return Number.isInteger(val) ? `${val}%` : `${val.toFixed(1)}%`;
+}
+function statusRank(status){
+ if(status === 'Done') return 1;
+ if(status === 'Inactive') return 2;
+ return 0;
+}
+
+function loadSavedData(){
+ try{
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){
+   const parsed = JSON.parse(raw);
+   const map = parsed && parsed.statuses ? parsed.statuses : parsed;
+   if(map && typeof map === 'object'){
+    employees.forEach(e => {
+     const saved = map[e.id];
+     if(saved === 'Done' || saved === 'Inactive' || saved === ''){
+      e.status = saved;
+     }
+    });
+   }
+   updateSaveBadge(true, parsed && parsed.updatedAt ? parsed.updatedAt : null);
+  }else{
+   updateSaveBadge(true, null);
+  }
+ }catch(err){
+  updateSaveBadge(false, null);
+ }
+ try{
+  const prefsRaw = localStorage.getItem(PREFS_KEY);
+  if(prefsRaw){
+   const prefs = JSON.parse(prefsRaw);
+   if(typeof prefs.moveBelow === 'boolean'){
+    document.getElementById('moveBelow').checked = prefs.moveBelow;
+   }
+  }
+ }catch(err){}
+}
+
+function saveData(){
+ try{
+  const statuses = {};
+  employees.forEach(e => {
+   if(e.status === 'Done' || e.status === 'Inactive'){
+    statuses[e.id] = e.status;
+   }
+  });
+  const updatedAt = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ statuses, updatedAt }));
+  updateSaveBadge(true, updatedAt);
+ }catch(err){
+  updateSaveBadge(false, null);
+ }
+}
+
+function savePrefs(){
+ try{
+  const moveBelow = document.getElementById('moveBelow').checked;
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ moveBelow }));
+ }catch(err){}
+}
+
+function updateSaveBadge(ok, isoTime){
+ const badge = document.getElementById('saveBadge');
+ const txt = document.getElementById('saveText');
+ badge.classList.toggle('warn', !ok);
+ if(!ok){
+  txt.textContent = 'Local storage unavailable — export to save';
+  return;
+ }
+ if(isoTime){
+  const t = new Date(isoTime);
+  const label = isNaN(t) ? '' : ' · ' + t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  txt.textContent = 'Saved locally' + label;
+ }else{
+  txt.textContent = 'Saved locally';
+ }
+}
+
+function populateContractors(){
+ const sel = document.getElementById('contractorFilter');
+ const names = [...new Set(employees.map(e => normSpace(e.contractor)))].sort((a,b) => a.localeCompare(b));
+ sel.innerHTML = `<option value="">All Contractors (${names.length})</option>` +
+  names.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+}
+
+function getStats(){
+ const total = employees.length;
+ const done = employees.filter(e => e.status === 'Done').length;
+ const inactive = employees.filter(e => e.status === 'Inactive').length;
+ const pending = total - done - inactive;
+ const activeBase = total - inactive;
+ const reviewed = done + inactive;
+ return { total, done, inactive, pending, activeBase, reviewed };
+}
+
+function updateStats(){
+ const s = getStats();
+ const donePct = fmtPct(s.done, s.total);
+ const pendingPct = fmtPct(s.pending, s.total);
+ const inactivePct = fmtPct(s.inactive, s.total);
+ const activeBasePct = fmtPct(s.done, s.activeBase);
+ const reviewedPct = fmtPct(s.reviewed, s.total);
+
+ document.getElementById('mainPct').textContent = donePct;
+ document.getElementById('mainLabel').textContent = `Completed (${s.done} of ${s.total} Done)`;
+ document.getElementById('pctMeta').innerHTML =
+  `<span>Active Base: <strong>${activeBasePct}</strong> (${s.done}/${s.activeBase})</span>` +
+  `<span>Marked Total: <strong>${reviewedPct}</strong> (${s.reviewed}/${s.total})</span>`;
+
+ document.getElementById('barDone').style.width = s.total ? `${(s.done * 100) / s.total}%` : '0%';
+ document.getElementById('barInactive').style.width = s.total ? `${(s.inactive * 100) / s.total}%` : '0%';
+
+ document.getElementById('cntAll').textContent = s.total;
+ document.getElementById('cntPending').textContent = s.pending;
+ document.getElementById('pctPending').textContent = pendingPct;
+ document.getElementById('cntDone').textContent = s.done;
+ document.getElementById('pctDone').textContent = donePct;
+ document.getElementById('cntInactive').textContent = s.inactive;
+ document.getElementById('pctInactive').textContent = inactivePct;
+
+ document.getElementById('kpiAll').classList.toggle('active', statusFilter === 'all');
+ document.getElementById('kpiPending').classList.toggle('active', statusFilter === 'pending');
+ document.getElementById('kpiDone').classList.toggle('active', statusFilter === 'Done');
+ document.getElementById('kpiInactive').classList.toggle('active', statusFilter === 'Inactive');
+
+ renderContractorBreakdown();
+}
+
+function renderContractorBreakdown(){
+ const map = new Map();
+ employees.forEach(e => {
+  const c = normSpace(e.contractor);
+  if(!map.has(c)) map.set(c, { name: c, total: 0, pending: 0, done: 0, inactive: 0 });
+  const row = map.get(c);
+  row.total++;
+  if(e.status === 'Done') row.done++;
+  else if(e.status === 'Inactive') row.inactive++;
+  else row.pending++;
+ });
+ const rows = [...map.values()].sort((a,b) => a.name.localeCompare(b.name));
+ document.getElementById('contractorBody').innerHTML = rows.map(r => {
+  const pct = fmtPct(r.done, r.total);
+  const barW = r.total ? (r.done * 100) / r.total : 0;
+  return `<tr data-contractor="${esc(r.name)}">
+   <td><strong>${esc(r.name)}</strong></td>
+   <td>${r.total}</td>
+   <td>${r.pending}</td>
+   <td style="color:var(--green-text);font-weight:700">${r.done}</td>
+   <td style="color:var(--red-text)">${r.inactive}</td>
+   <td><span class="mini-bar"><span class="mini-bar-fill" style="width:${barW}%"></span></span><strong>${pct}</strong></td>
+  </tr>`;
+ }).join('');
+}
+
+function getFilteredSortedEmployees(){
+ const q = normSpace(document.getElementById('search').value).toLowerCase();
+ const contractor = document.getElementById('contractorFilter').value;
+ const moveBelow = document.getElementById('moveBelow').checked;
+
+ const filtered = employees.filter(e => {
+  if(statusFilter === 'pending' && e.status !== '') return false;
+  if(statusFilter === 'Done' && e.status !== 'Done') return false;
+  if(statusFilter === 'Inactive' && e.status !== 'Inactive') return false;
+  if(contractor && normSpace(e.contractor) !== contractor) return false;
+  if(q){
+   const hay = normSpace(`${e.id} ${e.device} ${e.employee} ${e.contractor} ${e.status || 'pending'}`).toLowerCase();
+   if(!hay.includes(q)) return false;
+  }
+  return true;
+ });
+
+ if(moveBelow){
+  filtered.sort((a, b) => {
+   const ra = statusRank(a.status);
+   const rb = statusRank(b.status);
+   if(ra !== rb) return ra - rb;
+   return Number(a.id) - Number(b.id);
+  });
+ }else{
+  filtered.sort((a, b) => Number(a.id) - Number(b.id));
+ }
+ return filtered;
+}
+
+function rowHtml(e){
+ const rowCls = e.status === 'Done' ? 'row-done' : (e.status === 'Inactive' ? 'row-inactive' : '');
+ const pCls = !e.status ? 'is-pending' : '';
+ const dCls = e.status === 'Done' ? 'is-done' : '';
+ const iCls = e.status === 'Inactive' ? 'is-inactive' : '';
+ const printLabel = e.status || 'Pending';
+ return `<tr class="${rowCls}" data-row-id="${esc(e.id)}">
+  <td class="num">${esc(e.id)}</td>
+  <td class="idcol"><span class="id-chip">${esc(e.device)}</span></td>
+  <td class="name">${esc(e.employee)}</td>
+  <td class="contractor">${esc(normSpace(e.contractor))}</td>
+  <td class="status-cell">
+   <div class="status-pills" role="group" aria-label="Status for ${esc(e.employee)}">
+    <button type="button" class="st-btn ${pCls}" data-id="${esc(e.id)}" data-status="">Pending</button>
+    <button type="button" class="st-btn ${dCls}" data-id="${esc(e.id)}" data-status="Done">✓ Done</button>
+    <button type="button" class="st-btn ${iCls}" data-id="${esc(e.id)}" data-status="Inactive">✕ Inactive</button>
+   </div>
+   <span class="print-status">${esc(printLabel)}</span>
+  </td>
+ </tr>`;
+}
+
+function render(){
+ const scrollTop = tablebox.scrollTop;
+ const list = getFilteredSortedEmployees();
+ const moveBelow = document.getElementById('moveBelow').checked;
+
+ if(!list.length){
+  tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No matching employees found. <button type="button" class="secondary" style="margin-left:8px;padding:5px 10px" onclick="resetFilters()">Reset Filters</button></td></tr>`;
+ }else{
+  let html = '';
+  let insertedDivider = false;
+  const hasPending = list.some(e => !e.status);
+  const markedDone = list.filter(e => e.status === 'Done').length;
+  const markedInactive = list.filter(e => e.status === 'Inactive').length;
+
+  list.forEach(e => {
+   if(moveBelow && statusFilter === 'all' && hasPending && !insertedDivider && e.status){
+    insertedDivider = true;
+    html += `<tr class="divider-row"><td colspan="5">↓ Marked Below — Done (${markedDone}) · Inactive (${markedInactive})</td></tr>`;
+   }
+   html += rowHtml(e);
+  });
+  tbody.innerHTML = html;
+ }
+
+ tablebox.scrollTop = scrollTop;
+ document.getElementById('showingNote').textContent = `Showing ${list.length} of ${employees.length}`;
+ updateStats();
+}
+
+function setStatus(id, value){
+ const e = employees.find(x => x.id === id);
+ if(!e || e.status === value) return;
+ const prev = e.status;
+ e.status = value;
+ saveData();
+ lastAction = { id: e.id, prevStatus: prev, name: e.employee };
+ render();
+ const moveBelow = document.getElementById('moveBelow').checked;
+ const label = value || 'Pending';
+ const movedNote = (moveBelow && value && statusFilter === 'all') ? ' (moved below)' : '';
+ showToast(`${e.employee} → ${label}${movedNote}`);
+}
+
+function undoLast(){
+ if(!lastAction) return;
+ const e = employees.find(x => x.id === lastAction.id);
+ if(e){
+  e.status = lastAction.prevStatus;
+  saveData();
+  render();
+ }
+ lastAction = null;
+ hideToast();
+}
+
+function showToast(msg){
+ const el = document.getElementById('toast');
+ document.getElementById('toastMsg').textContent = msg;
+ el.classList.add('show');
+ clearTimeout(toastTimer);
+ toastTimer = setTimeout(hideToast, 5000);
+}
+function hideToast(){
+ document.getElementById('toast').classList.remove('show');
+}
+
+function setStatusFilter(val){
+ statusFilter = val;
+ render();
+}
+function toggleMoveBelow(){
+ savePrefs();
+ render();
+}
+function toggleContractorPanel(){
+ const panel = document.getElementById('contractorPanel');
+ const btn = document.getElementById('contractorToggle');
+ const isOpen = panel.classList.toggle('open');
+ btn.classList.toggle('active', isOpen);
+ btn.textContent = isOpen ? 'Contractor % ▴' : 'Contractor % ▾';
+}
+function resetFilters(){
+ document.getElementById('search').value = '';
+ document.getElementById('contractorFilter').value = '';
+ statusFilter = 'all';
+ render();
+}
+
+tbody.addEventListener('click', ev => {
+ const btn = ev.target.closest('button[data-id][data-status]');
+ if(!btn) return;
+ setStatus(btn.dataset.id, btn.dataset.status);
+});
+document.getElementById('contractorBody').addEventListener('click', ev => {
+ const tr = ev.target.closest('tr[data-contractor]');
+ if(!tr) return;
+ document.getElementById('contractorFilter').value = tr.dataset.contractor;
+ render();
+});
+
+function exportExcel(){
+ const headers = ['ID','DEVICE PERSON ID','Contractual Employees Name','Contractor Name','Status'];
+ const rows = employees.map(e => [e.id, e.device, e.employee, normSpace(e.contractor), e.status]);
+ const sheet = [headers, ...rows].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+ const blob = new Blob(['\ufeff' + sheet], {type:'application/vnd.ms-excel;charset=utf-8;'});
+ downloadBlob(blob, 'Contractual_Employee_Status.xlsx');
+}
+function downloadPDF(){
+ if(!window.jspdf || !window.jspdf.jsPDF){
+  alert('PDF library could not load. Please check your internet connection and try again.');
+  return;
+ }
+ const s = getStats();
+ const { jsPDF } = window.jspdf;
+ const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+ doc.setFontSize(15);
+ doc.text('Contractual Employee Status Tracker', 14, 13);
+ doc.setFontSize(9);
+ doc.text(
+  `Total: ${s.total}  |  Completed (Done): ${s.done} (${fmtPct(s.done, s.total)})  |  Pending: ${s.pending} (${fmtPct(s.pending, s.total)})  |  Inactive: ${s.inactive} (${fmtPct(s.inactive, s.total)})`,
+  14, 19
+ );
+ doc.autoTable({
+  startY:24,
+  head:[['ID','DEVICE PERSON ID','Contractual Employees Name','Contractor Name','Status']],
+  body:employees.map(e => [e.id, e.device, e.employee, normSpace(e.contractor), e.status || 'Pending']),
+  theme:'grid',
+  styles:{fontSize:7, cellPadding:2, overflow:'linebreak'},
+  headStyles:{fillColor:[234,241,251], textColor:[24,59,104], fontStyle:'bold'},
+  columnStyles:{0:{cellWidth:13}, 1:{cellWidth:30}, 2:{cellWidth:65}, 3:{cellWidth:105}, 4:{cellWidth:35}},
+  margin:{left:14, right:14, bottom:14},
+  showHead:'everyPage'
+ });
+ doc.save('Contractual_Employee_Status.pdf');
+}
+function downloadBlob(blob, name){
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ a.href = url;
+ a.download = name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ URL.revokeObjectURL(url);
+}
+
+let deferredInstallPrompt = null;
+function updateNetBadge(){
+ const el = document.getElementById('netBadge');
+ if(!el) return;
+ if(!navigator.onLine){
+  el.style.display = 'inline-flex';
+  el.classList.add('offline');
+  el.textContent = 'Offline mode';
+ }else if(el.dataset.swReady === '1'){
+  el.style.display = 'inline-flex';
+  el.classList.remove('offline');
+  el.textContent = 'Offline ready';
+ }else{
+  el.style.display = 'none';
+ }
+}
+window.addEventListener('online', updateNetBadge);
+window.addEventListener('offline', updateNetBadge);
+window.addEventListener('beforeinstallprompt', ev => {
+ ev.preventDefault();
+ deferredInstallPrompt = ev;
+ const btn = document.getElementById('installBtn');
+ if(btn) btn.classList.add('show');
+});
+window.addEventListener('appinstalled', () => {
+ deferredInstallPrompt = null;
+ const btn = document.getElementById('installBtn');
+ if(btn) btn.classList.remove('show');
+});
+async function promptInstall(){
+ if(!deferredInstallPrompt) return;
+ deferredInstallPrompt.prompt();
+ try{ await deferredInstallPrompt.userChoice; }catch(err){}
+ deferredInstallPrompt = null;
+ const btn = document.getElementById('installBtn');
+ if(btn) btn.classList.remove('show');
+}
+function initPWA(){
+ updateNetBadge();
+ const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+ if('serviceWorker' in navigator && isSecure){
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).then(reg => {
+   const markReady = () => {
+    const el = document.getElementById('netBadge');
+    if(el){ el.dataset.swReady = '1'; updateNetBadge(); }
+   };
+   if(reg.active) markReady();
+   reg.addEventListener('updatefound', () => {
+    const nw = reg.installing;
+    if(nw){
+     nw.addEventListener('statechange', () => {
+      if(nw.state === 'activated') markReady();
+     });
+    }
+   });
+  }).catch(() => {});
+ }
+}
+
+populateContractors();
+loadSavedData();
+render();
+initPWA();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+</body></html>
