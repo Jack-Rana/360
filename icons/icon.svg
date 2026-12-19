@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#163b70"/>
+      <stop offset="55%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="cardShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded App Tile -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)"/>
+  <rect x="20" y="20" width="472" height="472" rx="104" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="4"/>
+
+  <!-- Subtle Progress Arc Halo -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="14"/>
+  <path d="M 256 66 A 190 190 0 1 1 82 332" fill="none" stroke="#4ade80" stroke-opacity="0.55" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Tracker Card -->
+  <rect x="122" y="110" width="248" height="292" rx="34" fill="#0f172a" fill-opacity="0.22" transform="translate(0, 10)"/>
+  <rect x="122" y="110" width="248" height="292" rx="34" fill="url(#cardShadow)"/>
+
+  <!-- Clipboard Top Clip -->
+  <rect x="192" y="92" width="108" height="36" rx="18" fill="#dbeafe"/>
+  <rect x="218" y="103" width="56" height="14" rx="7" fill="#1d4ed8"/>
+
+  <!-- Tracker Rows -->
+  <circle cx="164" cy="184" r="12" fill="#16a34a"/>
+  <rect x="192" y="173" width="142" height="22" rx="11" fill="#1e3a8a"/>
+
+  <circle cx="164" cy="244" r="12" fill="#16a34a"/>
+  <rect x="192" y="233" width="118" height="22" rx="11" fill="#475569"/>
+
+  <circle cx="164" cy="304" r="12" fill="#f59e0b"/>
+  <rect x="192" y="293" width="94" height="22" rx="11" fill="#94a3b8"/>
+
+  <!-- Bottom Mini Progress Track inside Card -->
+  <rect x="152" y="346" width="188" height="14" rx="7" fill="#e2e8f0"/>
+  <rect x="152" y="346" width="128" height="14" rx="7" fill="#16a34a"/>
+
+  <!-- Emerald Done Badge -->
+  <circle cx="356" cy="356" r="72" fill="#ffffff"/>
+  <circle cx="356" cy="356" r="60" fill="#16a34a"/>
+  <path d="M 326 357 L 347 378 L 389 334" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
